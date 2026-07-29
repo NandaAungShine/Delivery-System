@@ -1,35 +1,55 @@
 import { Tabs } from 'expo-router';
-import React from 'react';
-
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
+    <Tabs screenOptions={{ tabBarActiveTintColor: '#FF4D4D' }}>
+      
+      {/* Home Tab */}
       <Tabs.Screen
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons 
+              name={focused ? 'home' : 'home-outline'} 
+              size={24} 
+              color={color} 
+            />
+          ),
         }}
       />
+
       <Tabs.Screen
-        name="explore"
+  name="shop" // app/shop.tsx ဖြစ်လို့ name="shop" လို့ ရေးရပါမယ်
+  options={{
+    title: 'Shop',
+    tabBarIcon: ({ color, focused }) => (
+      <Ionicons 
+        name={focused ? 'bag-handle' : 'bag-handle-outline'} 
+        size={24} 
+        color={color} 
+      />
+    ),
+  }}
+/>
+
+      {/* --- SETTINGS TAB ICON ပြင်ရန်နေရာ --- */}
+      <Tabs.Screen
+        name="Settings" // သင့် settings file နာမည် (app/settings.tsx ဆိုရင် 'settings' လို့ရေးရပါမယ်)
         options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
+          title: 'Settings',
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons 
+              // Active ဖြစ်ရင် အပြည့်၊ inactive ဆိုရင် Outline အဖြစ် ပြောင်းချင်ရင်:
+              name={focused ? 'settings' : 'settings-outline'} 
+              size={24} 
+              color={color} 
+            />
+          ),
         }}
       />
+
     </Tabs>
   );
 }
