@@ -8,10 +8,11 @@ import {
   Image,
   TextInput,
   SafeAreaView,
-  FlatList,
+  Modal,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons, FontAwesome5, MaterialIcons } from '@expo/vector-icons';
+import { useAppTheme } from '@/context/ThemeContext';
 
 // Dummy Categories Data
 const CATEGORIES = [
@@ -22,7 +23,7 @@ const CATEGORIES = [
   { id: '5', name: 'Pharma', icon: 'medkit-outline' },
 ];
 
-// Dummy Shops Data
+// Dummy Shops Data with Products
 const SHOPS = [
   {
     id: '1',
@@ -33,6 +34,11 @@ const SHOPS = [
     deliveryFee: 'Free',
     discount: '20% OFF',
     image: 'https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=500&q=80',
+    products: [
+      { id: 'p1', name: 'Fresh Milk 1L', price: 4500, desc: 'Pasteurized whole milk' },
+      { id: 'p2', name: 'Whole Wheat Bread', price: 3200, desc: 'Freshly baked sliced bread' },
+      { id: 'p3', name: 'Organic Bananas (1kg)', price: 3800, desc: 'Sweet imported bananas' },
+    ],
   },
   {
     id: '2',
@@ -43,6 +49,10 @@ const SHOPS = [
     deliveryFee: '1,000 Ks',
     discount: 'Buy 1 Get 1',
     image: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=500&q=80',
+    products: [
+      { id: 'p4', name: 'Zinger Burger Bucket', price: 18500, desc: '2 Zinger burgers & fries' },
+      { id: 'p5', name: 'Hot & Crispy Chicken (4pcs)', price: 14000, desc: 'Signature fried chicken' },
+    ],
   },
   {
     id: '3',
@@ -53,49 +63,101 @@ const SHOPS = [
     deliveryFee: '500 Ks',
     discount: null,
     image: 'https://images.unsplash.com/photo-1604719312566-8912e9227c6a?w=500&q=80',
+    products: [
+      { id: 'p6', name: 'Potato Chips (Large)', price: 2500, desc: 'Salted crisp potato chips' },
+      { id: 'p7', name: 'Energy Drink 250ml', price: 2000, desc: 'Chilled energy drink' },
+    ],
   },
   {
     id: '4',
     name: 'CP Fresh Mart',
-    category: 'Food & Meat',
+    category: 'Food',
     rating: 4.7,
     time: '25-35 min',
     deliveryFee: 'Free',
     discount: '10% OFF',
     image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&q=80',
+    products: [
+      { id: 'p8', name: 'Fresh Chicken Breast (500g)', price: 6500, desc: 'Hygienically packed fresh meat' },
+      { id: 'p9', name: 'Frozen Pork Dumplings', price: 5800, desc: 'Ready to cook pack of 12' },
+    ],
   },
 ];
 
 export default function ShopScreen() {
+  const { colors, isDarkMode } = useAppTheme();
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [activeShop, setActiveShop] = useState<any>(null); // For Shop Details Pop-up
+  const [isCartVisible, setIsCartVisible] = useState(false); // For Cart Pop-up Modal
+  const [cartItems, setCartItems] = useState<{ [key: string]: any }>({});
+
+  // Add Item to Cart
+  const addToCart = (product: any, shopName: string) => {
+    setCartItems((prev) => ({
+      ...prev,
+      [product.id]: {
+        ...product,
+        shopName,
+        quantity: (prev[product.id]?.quantity || 0) + 1,
+      },
+    }));
+  };
+
+  // Remove Item from Cart
+  const removeFromCart = (productId: string) => {
+    setCartItems((prev) => {
+      const updated = { ...prev };
+      if (updated[productId]?.quantity > 1) {
+        updated[productId].quantity -= 1;
+      } else {
+        delete updated[productId];
+      }
+      return updated;
+    });
+  };
+
+  // Calculated Properties
+  const cartItemList = Object.values(cartItems);
+  const totalCartCount = cartItemList.reduce((sum, item) => sum + item.quantity, 0);
+  const totalCartPrice = cartItemList.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+  // Filter Shops by Selected Category
+  const filteredShops = selectedCategory === 'All'
+    ? SHOPS
+    : SHOPS.filter((s) => s.category.toLowerCase().includes(selectedCategory.toLowerCase()));
 
   return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+      <StatusBar style={isDarkMode ? 'light' : 'dark'} />
       <ScrollView showsVerticalScrollIndicator={false}>
 
         {/* --- 1. HEADER SECTION --- */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.headerTitle}>Explore Shops 🛒</Text>
-            <Text style={styles.headerSubtitle}>Find your favorite stores & items</Text>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>Explore Shops 🛒</Text>
+            <Text style={[styles.headerSubtitle, { color: colors.subText }]}>Find your favorite stores & items</Text>
           </View>
-          <TouchableOpacity style={styles.cartBtn}>
-            <Ionicons name="cart-outline" size={24} color="#111" />
-            <View style={styles.cartBadge}>
-              <Text style={styles.cartBadgeText}>2</Text>
-            </View>
+          <TouchableOpacity 
+            style={[styles.cartBtn, { backgroundColor: colors.card }]} 
+            onPress={() => setIsCartVisible(true)}
+          >
+            <Ionicons name="cart-outline" size={24} color={colors.text} />
+            {totalCartCount > 0 && (
+              <View style={styles.cartBadge}>
+                <Text style={styles.cartBadgeText}>{totalCartCount}</Text>
+              </View>
+            )}
           </TouchableOpacity>
         </View>
 
         {/* --- 2. SEARCH & FILTER --- */}
         <View style={styles.searchRow}>
-          <View style={styles.searchContainer}>
-            <Ionicons name="search-outline" size={20} color="#888" style={styles.searchIcon} />
+          <View style={[styles.searchContainer, { backgroundColor: isDarkMode ? '#222' : '#EEE' }]}>
+            <Ionicons name="search-outline" size={20} color={colors.subText} style={styles.searchIcon} />
             <TextInput
               placeholder="Search stores, brands, products..."
-              placeholderTextColor="#888"
-              style={styles.searchInput}
+              placeholderTextColor={colors.subText}
+              style={[styles.searchInput, { color: colors.text }]}
             />
           </View>
           <TouchableOpacity style={styles.filterBtn}>
@@ -114,15 +176,23 @@ export default function ShopScreen() {
             return (
               <TouchableOpacity
                 key={cat.id}
-                style={[styles.categoryChip, isSelected && styles.categoryChipActive]}
+                style={[
+                  styles.categoryChip, 
+                  { backgroundColor: colors.card, borderColor: isDarkMode ? '#333' : '#EAEAEA' },
+                  isSelected && styles.categoryChipActive
+                ]}
                 onPress={() => setSelectedCategory(cat.name)}
               >
                 <Ionicons
                   name={cat.icon as any}
                   size={18}
-                  color={isSelected ? '#FFF' : '#555'}
+                  color={isSelected ? '#FFF' : colors.subText}
                 />
-                <Text style={[styles.categoryText, isSelected && styles.categoryTextActive]}>
+                <Text style={[
+                  styles.categoryText, 
+                  { color: colors.subText }, 
+                  isSelected && styles.categoryTextActive
+                ]}>
                   {cat.name}
                 </Text>
               </TouchableOpacity>
@@ -142,14 +212,17 @@ export default function ShopScreen() {
 
         {/* --- 5. SHOPS LISTING --- */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Featured Stores</Text>
-          <Text style={styles.resultCount}>{SHOPS.length} Stores found</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Featured Stores</Text>
+          <Text style={[styles.resultCount, { color: colors.subText }]}>{filteredShops.length} Stores found</Text>
         </View>
 
         <View style={styles.shopGrid}>
-          {SHOPS.map((shop) => (
-            <TouchableOpacity key={shop.id} style={styles.shopCard}>
-              {/* Image & Discount Badge */}
+          {filteredShops.map((shop) => (
+            <TouchableOpacity
+              key={shop.id}
+              style={[styles.shopCard, { backgroundColor: colors.card }]}
+              onPress={() => setActiveShop(shop)}
+            >
               <View style={styles.imageContainer}>
                 <Image source={{ uri: shop.image }} style={styles.shopImage} />
                 {shop.discount && (
@@ -162,26 +235,25 @@ export default function ShopScreen() {
                 </TouchableOpacity>
               </View>
 
-              {/* Shop Details */}
               <View style={styles.shopInfo}>
                 <View style={styles.titleRow}>
-                  <Text style={styles.shopName} numberOfLines={1}>{shop.name}</Text>
+                  <Text style={[styles.shopName, { color: colors.text }]} numberOfLines={1}>{shop.name}</Text>
                   <View style={styles.ratingBox}>
                     <Ionicons name="star" size={12} color="#FFC107" />
                     <Text style={styles.ratingText}>{shop.rating}</Text>
                   </View>
                 </View>
 
-                <Text style={styles.categorySub}>{shop.category}</Text>
+                <Text style={[styles.categorySub, { color: colors.subText }]}>{shop.category}</Text>
 
-                <View style={styles.footerRow}>
+                <View style={[styles.footerRow, { borderTopColor: isDarkMode ? '#333' : '#F5F5F5' }]}>
                   <View style={styles.infoChip}>
-                    <Ionicons name="time-outline" size={12} color="#666" />
-                    <Text style={styles.infoText}> {shop.time}</Text>
+                    <Ionicons name="time-outline" size={12} color={colors.subText} />
+                    <Text style={[styles.infoText, { color: colors.subText }]}> {shop.time}</Text>
                   </View>
                   <View style={styles.infoChip}>
-                    <MaterialIcons name="delivery-dining" size={14} color="#666" />
-                    <Text style={styles.infoText}> {shop.deliveryFee}</Text>
+                    <MaterialIcons name="delivery-dining" size={14} color={colors.subText} />
+                    <Text style={[styles.infoText, { color: colors.subText }]}> {shop.deliveryFee}</Text>
                   </View>
                 </View>
               </View>
@@ -190,6 +262,120 @@ export default function ShopScreen() {
         </View>
 
       </ScrollView>
+
+      {/* --- POP-UP MODAL 1: SHOP DETAILS & PRODUCTS LIST --- */}
+      <Modal visible={!!activeShop} animationType="slide" transparent={true}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheetContainer, { backgroundColor: colors.card }]}>
+            {/* Modal Header */}
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalShopTitle, { color: colors.text }]}>{activeShop?.name}</Text>
+              <TouchableOpacity onPress={() => setActiveShop(null)}>
+                <Ionicons name="close-circle" size={28} color={colors.subText} />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={[styles.modalSectionSub, { color: colors.subText }]}>Available Products</Text>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 350 }}>
+              {activeShop?.products.map((item: any) => {
+                const qty = cartItems[item.id]?.quantity || 0;
+                return (
+                  <View key={item.id} style={[styles.productRow, { borderBottomColor: isDarkMode ? '#333' : '#F0F0F0' }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.productName, { color: colors.text }]}>{item.name}</Text>
+                      <Text style={[styles.productDesc, { color: colors.subText }]}>{item.desc}</Text>
+                      <Text style={styles.productPrice}>{item.price.toLocaleString()} Ks</Text>
+                    </View>
+
+                    {qty === 0 ? (
+                      <TouchableOpacity
+                        style={styles.addBtn}
+                        onPress={() => addToCart(item, activeShop.name)}
+                      >
+                        <Text style={styles.addBtnText}>+ ADD</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <View style={styles.qtyController}>
+                        <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)}>
+                          <Text style={styles.qtyBtnText}>-</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.qtyCount}>{qty}</Text>
+                        <TouchableOpacity style={styles.qtyBtn} onPress={() => addToCart(item, activeShop.name)}>
+                          <Text style={styles.qtyBtnText}>+</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </ScrollView>
+
+            <TouchableOpacity style={styles.doneBtn} onPress={() => setActiveShop(null)}>
+              <Text style={styles.doneBtnText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* --- POP-UP MODAL 2: MY CART VIEW --- */}
+      <Modal visible={isCartVisible} animationType="fade" transparent={true}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalSheetContainer, { backgroundColor: colors.card }]}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalShopTitle, { color: colors.text }]}>My Shopping Cart 🛒</Text>
+              <TouchableOpacity onPress={() => setIsCartVisible(false)}>
+                <Ionicons name="close-circle" size={28} color={colors.subText} />
+              </TouchableOpacity>
+            </View>
+
+            {cartItemList.length === 0 ? (
+              <View style={styles.emptyCartContainer}>
+                <Ionicons name="cart-outline" size={60} color={colors.subText} />
+                <Text style={[styles.emptyCartText, { color: colors.subText }]}>Your cart is currently empty!</Text>
+              </View>
+            ) : (
+              <>
+                <ScrollView style={{ maxHeight: 300 }}>
+                  {cartItemList.map((item) => (
+                    <View key={item.id} style={[styles.cartItemRow, { borderBottomColor: isDarkMode ? '#333' : '#F0F0F0' }]}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.productName, { color: colors.text }]}>{item.name}</Text>
+                        <Text style={[styles.productDesc, { color: colors.subText }]}>{item.shopName}</Text>
+                        <Text style={styles.productPrice}>
+                          {(item.price * item.quantity).toLocaleString()} Ks
+                        </Text>
+                      </View>
+
+                      <View style={styles.qtyController}>
+                        <TouchableOpacity style={styles.qtyBtn} onPress={() => removeFromCart(item.id)}>
+                          <Text style={styles.qtyBtnText}>-</Text>
+                        </TouchableOpacity>
+                        <Text style={styles.qtyCount}>{item.quantity}</Text>
+                        <TouchableOpacity style={styles.qtyBtn} onPress={() => addToCart(item, item.shopName)}>
+                          <Text style={styles.qtyBtnText}>+</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                </ScrollView>
+
+                {/* Checkout Section */}
+                <View style={[styles.cartFooter, { borderTopColor: isDarkMode ? '#333' : '#EEE' }]}>
+                  <View style={styles.totalRow}>
+                    <Text style={[styles.totalLabel, { color: colors.subText }]}>Total Amount:</Text>
+                    <Text style={styles.totalValue}>{totalCartPrice.toLocaleString()} Ks</Text>
+                  </View>
+                  <TouchableOpacity style={styles.checkoutBtn}>
+                    <Text style={styles.checkoutBtnText}>Proceed to Checkout</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
+
     </SafeAreaView>
   );
 }
@@ -198,7 +384,6 @@ export default function ShopScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FAFAFA',
     paddingTop: 10,
   },
   header: {
@@ -211,17 +396,14 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#111',
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#777',
     marginTop: 2,
   },
   cartBtn: {
     width: 44,
     height: 44,
-    backgroundColor: '#FFF',
     borderRadius: 22,
     justifyContent: 'center',
     alignItems: 'center',
@@ -256,7 +438,6 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EEE',
     paddingHorizontal: 15,
     borderRadius: 12,
     height: 48,
@@ -285,13 +466,11 @@ const styles = StyleSheet.create({
   categoryChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFF',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 20,
     marginRight: 10,
     borderWidth: 1,
-    borderColor: '#EAEAEA',
   },
   categoryChipActive: {
     backgroundColor: '#FF4D4D',
@@ -300,7 +479,6 @@ const styles = StyleSheet.create({
   categoryText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#555',
     marginLeft: 6,
   },
   categoryTextActive: {
@@ -346,18 +524,15 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#222',
   },
   resultCount: {
     fontSize: 12,
-    color: '#888',
   },
   shopGrid: {
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
   shopCard: {
-    backgroundColor: '#FFF',
     borderRadius: 16,
     marginBottom: 16,
     overflow: 'hidden',
@@ -411,7 +586,6 @@ const styles = StyleSheet.create({
   shopName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#111',
     flex: 1,
     marginRight: 10,
   },
@@ -431,7 +605,6 @@ const styles = StyleSheet.create({
   },
   categorySub: {
     fontSize: 12,
-    color: '#777',
     marginTop: 3,
   },
   footerRow: {
@@ -440,7 +613,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: '#F5F5F5',
   },
   infoChip: {
     flexDirection: 'row',
@@ -449,7 +621,146 @@ const styles = StyleSheet.create({
   },
   infoText: {
     fontSize: 12,
-    color: '#666',
     fontWeight: '500',
+  },
+
+  /* MODALS & BOTTOM SHEETS STYLES */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalSheetContainer: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    maxHeight: '80%',
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  modalShopTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  modalSectionSub: {
+    fontSize: 13,
+    marginBottom: 15,
+  },
+  productRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  cartItemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  productName: {
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  productDesc: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  productPrice: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#FF4D4D',
+    marginTop: 4,
+  },
+  addBtn: {
+    backgroundColor: '#FFEAEA',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
+  addBtnText: {
+    color: '#FF4D4D',
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+  qtyController: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FF4D4D',
+    borderRadius: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  qtyBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  qtyBtnText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  qtyCount: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 13,
+    paddingHorizontal: 4,
+  },
+  doneBtn: {
+    backgroundColor: '#FF4D4D',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginTop: 15,
+  },
+  doneBtnText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+  emptyCartContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyCartText: {
+    fontSize: 14,
+    marginTop: 10,
+  },
+  cartFooter: {
+    borderTopWidth: 1,
+    paddingTop: 15,
+    marginTop: 10,
+  },
+  totalRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  totalLabel: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  totalValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#FF4D4D',
+  },
+  checkoutBtn: {
+    backgroundColor: '#FF4D4D',
+    borderRadius: 12,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  checkoutBtnText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 15,
   },
 });
